@@ -1,7 +1,8 @@
 .overlay {
   position: fixed;
   inset: 0;
-  z-index: 99999;
+  // Đặt thấp hơn z-index 10000 của custom cursor để con trỏ luôn nổi ở trên
+  z-index: 9900;
   display: grid;
   place-items: center;
   padding:
@@ -10,15 +11,19 @@
     max(18px, calc(12px + env(safe-area-inset-bottom, 0px)))
     max(18px, env(safe-area-inset-left, 0px));
   overflow: hidden;
-  background: rgba(49, 25, 39, .85);
-  backdrop-filter: blur(10px);
+  background: radial-gradient(
+    circle at 50% 45%,
+    rgba(68, 30, 52, 0.92) 0%,
+    rgba(30, 16, 30, 0.96) 72%,
+    rgba(16, 9, 20, 0.98) 100%
+  );
 }
 .flash {
   position: absolute;
   inset: 0;
   pointer-events: none;
   background: #fff6e9;
-  animation: flash 1.2s ease-out both;
+  animation: flash 1s ease-out both;
 }
 .confetti, .fireworks {
   position: absolute;
@@ -32,13 +37,15 @@
   width: 8px;
   height: 14px;
   border-radius: 2px;
-  animation: fall linear infinite;
+  will-change: transform, opacity;
+  animation: fall linear 2 forwards;
 }
 .firework {
   position: absolute;
   width: 4px;
   height: 4px;
-  animation: burst 2.7s ease-out infinite;
+  will-change: transform, opacity;
+  animation: burst 2.2s ease-out 2 forwards;
   span {
     position: absolute;
     left: 0;
@@ -51,40 +58,92 @@
     transform-origin: 2px 40px;
   }
 }
-.card {
+.stage {
   position: relative;
   z-index: 2;
   width: min(100%, 470px);
-  max-height: 90dvh;
+  perspective: 1200px;
+}
+.card3d {
+  position: relative;
+  width: 100%;
+  transform-style: preserve-3d;
+  backface-visibility: hidden;
+  will-change: transform;
+}
+.backSheet {
+  position: absolute;
+  inset: 8px -6px -8px 6px;
+  border-radius: 22px;
+  border: 1px solid rgba(255, 224, 178, 0.55);
+  background: linear-gradient(145deg, #f8e2cf, #ebd0c5);
+  box-shadow: 0 14px 30px rgba(14, 5, 18, 0.36);
+  transform: translateZ(-18px) rotate(2.2deg);
+  pointer-events: none;
+}
+.card {
+  position: relative;
+  z-index: 2;
+  width: 100%;
+  max-height: calc(90dvh - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
   overflow-y: auto;
+  overflow-x: hidden;
   padding: 32px 25px;
   border: 2px solid #f2d09f;
   border-radius: 22px;
   background: radial-gradient(circle at 50% 0%, #fff9df, transparent 55%), #fff0e7;
   color: #765156;
   text-align: center;
-  box-shadow: 0 0 0 7px rgba(255, 240, 231, .1), 0 25px 80px rgba(0,0,0,.4), 0 0 75px rgba(255, 203, 130, .3);
+  box-shadow:
+    0 6px 0 #e6c6b8,
+    0 11px 0 rgba(212, 168, 152, 0.48),
+    0 24px 48px rgba(12, 4, 18, 0.45);
   h2, h3 { font-family: "Cormorant Garamond", Georgia, serif; }
   h2 { font-size: clamp(28px, 6vw, 39px); line-height: 1.08; margin: 15px 0 10px; color: #a55265; }
   h3 { font-size: 30px; margin: 10px 0; }
   button {
     margin-top: 22px;
+    min-height: 46px;
     padding: 14px 22px;
     width: 100%;
     border: 0;
     border-radius: 999px;
     color: white;
     background: linear-gradient(135deg, #d88da2, #a95e76);
+    box-shadow: 0 5px 0 #854057, 0 10px 20px rgba(133, 64, 87, 0.3);
     font-weight: 700;
     cursor: pointer;
+    transition: transform 0.16s ease, box-shadow 0.16s ease;
+    &:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 7px 0 #854057, 0 14px 24px rgba(133, 64, 87, 0.36);
+    }
+    &:active {
+      transform: translateY(2px);
+      box-shadow: 0 2px 0 #854057, 0 5px 10px rgba(133, 64, 87, 0.25);
+    }
   }
 }
 .stars { font-size: 28px; letter-spacing: 10px; color: #d5a24c; }
 .tag { display: inline-block; padding: 8px 17px; margin-top: 12px; border: 1px solid #d9b578; border-radius: 999px; color: #a97831; background: #fff8dc; font-weight: 800; letter-spacing: 2px; font-size: 12px; }
 .intro, .message { color: #926c70; line-height: 1.7; }
-.gift { margin: 18px 0; font-size: clamp(70px, 15vw, 100px); filter: drop-shadow(0 10px 15px rgba(169,94,118,.25)); animation: float 1.6s ease-in-out infinite; }
+.gift { margin: 18px 0; font-size: clamp(70px, 15vw, 100px); will-change: transform; animation: float 2s ease-in-out infinite; }
 .message { white-space: pre-wrap; overflow-wrap: anywhere; }
 .signature { font-family: "Cormorant Garamond", Georgia, serif; font-size: 21px; font-style: italic; color: #bd8e94; margin-top: 18px; }
+@media (max-width: 600px) {
+  .stage {
+    width: min(100%, calc(100vw - 28px));
+  }
+  .backSheet {
+    inset: 5px -3px -5px 3px;
+    border-radius: 20px;
+    transform: translateZ(-10px) rotate(1.4deg);
+  }
+  .card {
+    padding: 26px 18px;
+    border-radius: 20px;
+  }
+}
 @keyframes flash { 0%, 100% { opacity: 0; } 15% { opacity: .75; } }
 @keyframes fall { 0% { opacity: 0; transform: translateY(-20px) rotate(0); } 10%, 85% { opacity: 1; } 100% { opacity: 0; transform: translateY(110vh) rotate(var(--rotate)); } }
 @keyframes burst { 0%, 8% { opacity: 0; transform: scale(.1); } 23% { opacity: 1; transform: scale(1); } 65%, 100% { opacity: 0; transform: scale(2); } }

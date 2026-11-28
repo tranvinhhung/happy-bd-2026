@@ -1,32 +1,78 @@
 "use client";
 
-import { useEffect, useMemo } from "react";
-import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
+import { useCallback, useEffect, useMemo } from "react";
+import { createPortal } from "react-dom";
+import {
+  AnimatePresence,
+  motion,
+  useMotionValue,
+  useReducedMotion,
+  useSpring,
+  useTransform,
+} from "framer-motion";
 import styles from "../styles/GachaJackpot.module.scss";
 
 const colors = ["#f7a8c4", "#ffd36b", "#ffffff", "#d9b7ff", "#a8e5d4"];
 
 export default function GachaJackpot({ open, prize, onClose }) {
   const reduceMotion = useReducedMotion();
-  const confetti = useMemo(() => Array.from({ length: 72 }, (_, i) => ({
-    id: i,
-    x: (i * 73.17) % 100,
-    delay: (i * 0.137) % 2.5,
-    duration: 2.8 + (i % 5) * 0.45,
-    color: colors[i % colors.length],
-    rotate: (i * 53) % 720,
-  })), []);
+
+  const pointerX = useMotionValue(0);
+  const pointerY = useMotionValue(0);
+  const tiltY = useSpring(useTransform(pointerX, [-0.5, 0.5], [-6, 6]), {
+    stiffness: 180,
+    damping: 22,
+  });
+  const tiltX = useSpring(useTransform(pointerY, [-0.5, 0.5], [6, -6]), {
+    stiffness: 180,
+    damping: 22,
+  });
+
+  const handlePointerMove = useCallback(
+    (event) => {
+      if (reduceMotion || event.pointerType !== "mouse") return;
+      const rect = event.currentTarget.getBoundingClientRect();
+      pointerX.set((event.clientX - rect.left) / rect.width - 0.5);
+      pointerY.set((event.clientY - rect.top) / rect.height - 0.5);
+    },
+    [reduceMotion, pointerX, pointerY],
+  );
+
+  const resetTilt = useCallback(() => {
+    pointerX.set(0);
+    pointerY.set(0);
+  }, [pointerX, pointerY]);
+
+  const handleClose = useCallback(() => {
+    resetTilt();
+    onClose?.();
+  }, [onClose, resetTilt]);
+
+  const confetti = useMemo(
+    () =>
+      Array.from({ length: 28 }, (_, i) => ({
+        id: i,
+        x: (i * 73.17) % 100,
+        delay: (i * 0.12) % 1.4,
+        duration: 2.6 + (i % 4) * 0.4,
+        color: colors[i % colors.length],
+        rotate: (i * 53) % 720,
+      })),
+    [],
+  );
 
   useEffect(() => {
     if (!open) return;
     const onKey = (event) => {
-      if (event.key === "Escape") onClose?.();
+      if (event.key === "Escape") handleClose();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [open, onClose]);
+  }, [open, handleClose]);
 
-  return (
+  if (typeof document === "undefined") return null;
+
+  return createPortal(
     <AnimatePresence>
       {open && prize && (
         <motion.div
@@ -37,6 +83,9 @@ export default function GachaJackpot({ open, prize, onClose }) {
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
+          onClick={(event) => {
+            if (event.target === event.currentTarget) handleClose();
+          }}
         >
           {!reduceMotion && (
             <>
@@ -57,47 +106,94 @@ export default function GachaJackpot({ open, prize, onClose }) {
                 ))}
               </div>
               <div className={styles.fireworks} aria-hidden="true">
-                {[0, 1, 2, 3, 4].map((burst) => (
+                {[0, 1, 2].map((burst) => (
                   <div
                     key={burst}
                     className={styles.firework}
                     style={{
-                      left: `${12 + burst * 19}%`,
-                      top: `${16 + (burst % 3) * 16}%`,
-                      animationDelay: `${burst * 0.42}s`,
+                      left: `${18 + burst * 30}%`,
+                      top: `${18 + (burst % 2) * 18}%`,
+                      animationDelay: `${burst * 0.45}s`,
                     }}
                   >
-                    {Array.from({ length: 12 }, (_, ray) => (
-                      <span key={ray} style={{
-                        "--angle": `${ray * 30}deg`,
-                        "--ray-color": colors[(ray + burst) % colors.length],
-                      }} />
+                    {Array.from({ length: 8 }, (_, ray) => (
+                      <span
+                        key={ray}
+                        style={{
+                          "--angle": `${ray * 45}deg`,
+                          "--ray-color": colors[(ray + burst) % colors.length],
+                        }}
+                      />
                     ))}
                   </div>
                 ))}
               </div>
             </>
           )}
-          <motion.div
-            className={styles.card}
-            initial={reduceMotion ? false : { scale: 0.55, rotate: -7, opacity: 0 }}
-            animate={{ scale: 1, rotate: 0, opacity: 1 }}
-            transition={{ type: "spring", stiffness: 160, damping: 14 }}
-          >
-            <div className={styles.stars}>✦ ✧ ✦</div>
-            <span className={styles.tag}>✧ JACKPOT ✧</span>
-            <h2>TRÚNG QUÀ SIÊU ĐẶC BIỆT!</h2>
-            <p className={styles.intro}>Một bất ngờ ngọt ngào dành riêng cho em ♡</p>
-            <div className={styles.gift}>{prize.emoji || "🎁"}</div>
-            <h3>{prize.title}</h3>
-            {prize.message && <p className={styles.message}>{prize.message}</p>}
-            <div className={styles.signature}>♡ Lucky in love ♡</div>
-            <button type="button" onClick={onClose} autoFocus>
-              Nhận món quà này ♡
-            </button>
-          </motion.div>
+          <div className={styles.stage}>
+            <motion.div
+              className={styles.card3d}
+              onPointerMove={handlePointerMove}
+              onPointerLeave={resetTilt}
+              style={
+                reduceMotion
+                  ? undefined
+                  : {
+                      rotateX: tiltX,
+                      rotateY: tiltY,
+                    }
+              }
+              initial={
+                reduceMotion
+                  ? false
+                  : {
+                      scale: 0.72,
+                      y: 45,
+                      rotateX: 22,
+                      rotateY: -10,
+                      rotateZ: -5,
+                      opacity: 0,
+                    }
+              }
+              animate={{
+                scale: 1,
+                y: 0,
+                rotateX: 0,
+                rotateY: 0,
+                rotateZ: 0,
+                opacity: 1,
+              }}
+              exit={
+                reduceMotion
+                  ? { opacity: 0 }
+                  : { scale: 0.88, y: 20, rotateX: -12, opacity: 0 }
+              }
+              transition={{ type: "spring", stiffness: 165, damping: 18 }}
+              onClick={(event) => event.stopPropagation()}
+            >
+              <div className={styles.backSheet} aria-hidden="true" />
+              <div className={styles.card}>
+                <div className={styles.stars}>✦ ✧ ✦</div>
+                <span className={styles.tag}>✧ JACKPOT ✧</span>
+                <h2>TRÚNG QUÀ SIÊU ĐẶC BIỆT!</h2>
+                <p className={styles.intro}>
+                  Một bất ngờ ngọt ngào dành riêng cho em ♡
+                </p>
+                <div className={styles.gift}>{prize.emoji || "🎁"}</div>
+                <h3>{prize.title}</h3>
+                {prize.message && (
+                  <p className={styles.message}>{prize.message}</p>
+                )}
+                <div className={styles.signature}>♡ Lucky in love ♡</div>
+                <button type="button" onClick={handleClose} autoFocus>
+                  Nhận món quà này ♡
+                </button>
+              </div>
+            </motion.div>
+          </div>
         </motion.div>
       )}
-    </AnimatePresence>
+    </AnimatePresence>,
+    document.body,
   );
 }
